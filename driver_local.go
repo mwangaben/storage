@@ -141,3 +141,35 @@ func (d *LocalDisk) URL(path string) string {
 func (d *LocalDisk) TemporaryURL(ctx context.Context, path string, expiration time.Duration) (string, error) {
 	return "", fmt.Errorf("temporary URLs are not supported on the local disk")
 }
+
+// Add these methods to the LocalDisk struct in driver_local.go
+
+func (d *LocalDisk) Mkdir(ctx context.Context, path string) error {
+	fullPath, err := d.safePath(path)
+	if err != nil {
+		return err
+	}
+	return os.MkdirAll(fullPath, 0755)
+}
+
+func (d *LocalDisk) DeleteDir(ctx context.Context, path string) error {
+	fullPath, err := d.safePath(path)
+	if err != nil {
+		return err
+	}
+
+	// Check if directory exists first to avoid errors
+	info, err := os.Stat(fullPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil // Laravel-style: don't error if it doesn't exist
+		}
+		return err
+	}
+
+	if !info.IsDir() {
+		return fmt.Errorf("path is not a directory: %s", path)
+	}
+
+	return os.RemoveAll(fullPath) // Removes the directory and all its contents
+}

@@ -31,6 +31,9 @@ type Disk interface {
 
 	// TemporaryURL generates a time-limited pre-signed URL (S3 only, returns error on Local).
 	TemporaryURL(ctx context.Context, path string, expiration time.Duration) (string, error)
+
+	Mkdir(ctx context.Context, path string) error
+	DeleteDir(ctx context.Context, path string) error
 }
 
 // Manager holds the active disk and provides a clean API.
@@ -72,4 +75,12 @@ func (m *Manager) Exists(ctx context.Context, path string) (bool, error) {
 
 func (m *Manager) URL(path string) string {
 	return m.disk.URL(path)
+}
+
+func (m *Manager) Mkdir(ctx context.Context, path string) error {
+	return m.disk.Mkdir(ctx, path)
+}
+
+func (m *Manager) DeleteDir(ctx context.Context, path string) error {
+	return m.disk.DeleteDir(ctx, path)
 }
