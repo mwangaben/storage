@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"io"
 	"strings"
 	"time"
@@ -152,4 +153,56 @@ func (d *S3Disk) TemporaryURL(ctx context.Context, path string, expiration time.
 		return "", err
 	}
 	return req.URL, nil
+}
+
+// Add these methods to the S3Disk struct in driver_s3.go
+
+func (d *S3Disk) Mkdir(ctx context.Context, path string) error {
+	// Ensure path ends with a slash
+	dirPath := strings.TrimRight(path, "/") + "/"
+
+	// Create a zero-byte object to simulate a directory
+	_, err := d.client.PutObject(ctx, &s3.PutObjectInput{
+		Bucket: aws.String(d.bucket),
+		Key:    aws.String(dirPath),
+		Body:   bytes.NewReader([]byte{}),
+	})
+	return err
+}
+
+func (d *S3Disk) DeleteDir(ctx context.Context, path string) error {
+	dirPath := strings.TrimRight(path, "/") + "/"
+
+	// List all objects with this prefix
+	paginator := s3.NewListObjectsV2Paginator(d.client, &s3.ListObjectsV2Input{
+		Bucket: aws.String(d.bucket),
+		Prefix: aws.String(dirPath),
+	})
+
+	for paginator.HasMorePages() {
+		page, err := paginator.NextPage(ctx)
+		if err != nil {
+			return err
+		}
+
+		if len(page.Contents) == 0 {
+			break
+		}
+
+		// Build batch delete request
+		var objects []types.ObjectIdentifier
+		for _, obj := range page.Contents {
+			objects = append(objects, types.ObjectIdentifier{Key: obj.Key})
+		}
+
+		_, err = d.client.DeleteObjects(ctx, &s3.DeleteObjectsInput{
+			Bucket: aws.String(d.bucket),
+			Delete: &types.Delete{Objects: objects},
+		})
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
